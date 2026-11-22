@@ -22,6 +22,8 @@ let uiView: UnifiedView | null = null;
 let db: ConfigDatabase | null = null;
 let viewManager: ViewManager | null = null;
 let scheduler: SlideScheduler | null = null;
+let quitAfterSessionFlush = false;
+let flushingSessionsForQuit = false;
 
 export function isPrivateOrLocalHost(urlStr: string): boolean {
   try {
@@ -101,6 +103,23 @@ async function initializeApp(): Promise<void> {
     autoHideMenuBar: true,
     show: false,
     icon: getAppIcon()
+  });
+
+  mainWindow.on('close', (event) => {
+    if (process.platform !== 'darwin' && !quitAfterSessionFlush && viewManager) {
+      event.preventDefault();
+      if (!flushingSessionsForQuit) app.quit();
+    }
+  });
+
+  mainWindow.on('closed', () => {
+    scheduler?.destroy();
+    scheduler = null;
+    viewManager?.destroy();
+    uiView?.webContents.close();
+    viewManager = null;
+    uiView = null;
+    mainWindow = null;
   });
 
   mainWindow.on('page-title-updated', (event) => {
@@ -579,9 +598,19 @@ if (!hasSingleInstanceLock) {
   app.whenReady().then(initializeApp);
 }
 
+app.on('before-quit', (event) => {
+  if (!viewManager || quitAfterSessionFlush) return;
+  event.preventDefault();
+  if (flushingSessionsForQuit) return;
+
+  flushingSessionsForQuit = true;
+  void viewManager.flushSessions().finally(() => {
+    quitAfterSessionFlush = true;
+    app.quit();
+  });
+});
+
 app.on('window-all-closed', () => {
-  viewManager?.destroy();
-  scheduler?.destroy();
   if (process.platform !== 'darwin') {
     app.quit();
   }

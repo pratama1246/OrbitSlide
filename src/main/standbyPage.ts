@@ -169,6 +169,12 @@ export function writeStandbyHtmlFile(
   const uploadedWallpapers = preset === 'custom' ? listStandbyWallpapers() : [];
   const wallpaperUrlsJson = JSON.stringify(uploadedWallpapers.map((w) => w.fileUrl));
 
+  const hasWallpaper = uploadedWallpapers.length > 0;
+  const rgb = solidColor.slice(1).match(/.{2}/g)!.map((hex) => parseInt(hex, 16) / 255);
+  const [red, green, blue] = rgb.map((value) =>
+    value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  );
+  const lightBackground = !hasWallpaper && (0.2126 * red + 0.7152 * green + 0.0722 * blue) > 0.179;
   const hostname = os.hostname();
   const ipAddress = getPrimaryLocalIp();
 
@@ -200,7 +206,7 @@ export function writeStandbyHtmlFile(
       height: 100vh;
       overflow: hidden;
       background-color: ${solidColor};
-      color: #ffffff;
+      color: ${lightBackground ? '#09171b' : '#ffffff'};
       font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
@@ -228,54 +234,51 @@ export function writeStandbyHtmlFile(
       position: fixed;
       inset: 0;
       z-index: 2;
-      background:
-        radial-gradient(circle at center, rgba(2, 6, 23, 0.05) 0%, rgba(2, 6, 23, 0.45) 100%),
-        linear-gradient(to top, rgba(2, 6, 23, 0.85) 0%, rgba(2, 6, 23, 0.38) 34%, rgba(2, 6, 23, 0.05) 70%);
+      background: linear-gradient(to top, rgba(2, 6, 23, 0.88), rgba(2, 6, 23, 0.6) 35%, transparent 72%);
     }
     .lockscreen-content {
       position: fixed;
       inset: 0;
       z-index: 3;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      padding: 0 64px 52px 64px;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      gap: clamp(16px, 4vh, 48px);
+      padding: clamp(16px, 4vw, 64px);
     }
     .clock-block {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
+      align-self: center;
+      text-align: center;
+      min-width: 0;
+    }
+    .with-wallpaper .clock-block {
+      align-self: end;
       text-align: left;
-      margin-bottom: 38px;
-      text-shadow: 0 4px 28px rgba(0, 0, 0, 0.65);
     }
     .time-text {
-      font-family: 'Segoe UI Semilight', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-weight: 350;
-      font-size: clamp(76px, 9.8vw, 142px);
-      line-height: 0.92;
-      letter-spacing: -0.025em;
-      margin-left: -0.045em;
-      color: #ffffff;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: clamp(48px, min(16vw, 34vh), 240px);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.045em;
+      white-space: nowrap;
+    }
+    .with-wallpaper .time-text {
+      font-size: clamp(48px, min(12vw, 29vh), 180px);
     }
     .date-text {
-      margin-top: 12px;
-      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-weight: 400;
-      font-size: clamp(22px, 2.4vw, 36px);
-      line-height: 1.2;
-      letter-spacing: -0.005em;
-      color: rgba(248, 250, 252, 0.95);
+      margin-top: clamp(10px, 2vh, 22px);
+      font-size: clamp(15px, 2.3vw, 34px);
+      line-height: 1.35;
     }
     .status-tray {
       display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 18px;
-      color: rgba(226, 232, 240, 0.82);
+      gap: 8px 16px;
       font-size: 13px;
-      font-weight: 400;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
-      padding-bottom: 4px;
+      line-height: 1.45;
     }
     .tray-item {
       display: flex;
@@ -287,12 +290,13 @@ export function writeStandbyHtmlFile(
       height: 7px;
       border-radius: 9999px;
       background-color: #2ed131;
-      box-shadow: 0 0 8px rgba(46, 209, 49, 0.7);
+      flex: 0 0 auto;
     }
     .tray-divider {
       width: 1px;
       height: 14px;
-      background: rgba(255, 255, 255, 0.22);
+      background: currentColor;
+      opacity: 0.3;
     }
   </style>
 </head>
@@ -301,9 +305,9 @@ export function writeStandbyHtmlFile(
     <div id="bg-slot-a" class="custom-bg"></div>
     <div id="bg-slot-b" class="custom-bg"></div>
   </div>
-  <div class="vignette-layer"></div>
+  ${hasWallpaper ? '<div class="vignette-layer"></div>' : ''}
 
-  <div class="lockscreen-content">
+  <div class="lockscreen-content${hasWallpaper ? ' with-wallpaper' : ''}">
     <div class="clock-block">
       <div id="clock" class="time-text">--:--</div>
       <div id="date" class="date-text">${loadingDateLabel}</div>
@@ -340,7 +344,9 @@ export function writeStandbyHtmlFile(
       const now = new Date();
       const hours = String(now.getHours()).padStart(2, '0');
       const minutes = String(now.getMinutes()).padStart(2, '0');
-      clockEl.textContent = hours + ':' + minutes;
+      const time = hours + ':' + minutes;
+      if (clockEl.textContent === time) return;
+      clockEl.textContent = time;
       dateEl.textContent = dateFormatter.format(now);
     }
 

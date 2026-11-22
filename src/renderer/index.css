@@ -93,6 +93,11 @@ body {
   height: 0;
 }
 
+.workspace-scroll {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable both-edges;
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

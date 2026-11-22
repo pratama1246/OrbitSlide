@@ -39,6 +39,7 @@ export class ViewManager {
   private isHudHovered = false;
   private isSlideMenuOpen = false;
   private hudHideTimer: NodeJS.Timeout | null = null;
+  private readonly slideSessions = new Set<Session>();
   private prewarmTimer: NodeJS.Timeout | null = null;
   private lastReloadTimes: Map<string, number> = new Map();
 
@@ -82,7 +83,7 @@ export class ViewManager {
     const validIds = new Set(slides.map((s) => s.id));
 
     // Remove deleted slides
-    for (const [id] of this.views) {
+    for (const id of this.slideConfigs.keys()) {
       if (!validIds.has(id)) {
         this.clearSlideView(id);
       }
@@ -96,15 +97,13 @@ export class ViewManager {
         const profileChanged = prevConfig.session_profile !== slide.session_profile;
         if (urlChanged || profileChanged) {
           this.clearSlideView(slide.id);
-        } else if (prevConfig.keep_alive !== slide.keep_alive) {
-          const existingView = this.views.get(slide.id);
-          if (existingView) {
-            existingView.webContents.setBackgroundThrottling(this.activeSlideId !== slide.id);
-          }
+        } else if (!this.isMonitoringActive && (slide.is_active === false || (prevConfig.keep_alive && !slide.keep_alive))) {
+          this.releaseSlideView(slide.id);
         }
       }
       this.slideConfigs.set(slide.id, slide);
     }
+    if (this.isMonitoringActive && this.activeSlideId) this.schedulePrewarmSlides();
   }
 
   showSlide(slide: WebsiteSlide, direction: 'next' | 'prev' | 'none' = 'none'): void {
@@ -213,53 +212,29 @@ export class ViewManager {
       this.prewarmTimer = null;
       if (!this.isMonitoringActive || !this.window || this.window.isDestroyed() || !this.activeSlideId) return;
 
-      const activeList = this.getActiveSlidesList();
-      if (activeList.length <= 1) return;
+      if (this.isAnimating) {
+        this.schedulePrewarmSlides();
+        return;
+      }
 
-      const currentIndex = activeList.findIndex((s) => s.id === this.activeSlideId);
+      const activeList = this.getActiveSlidesList();
+      const currentIndex = activeList.findIndex((slide) => slide.id === this.activeSlideId);
       if (currentIndex === -1) return;
 
       const nextSlide = activeList[(currentIndex + 1) % activeList.length];
-      const prevSlide = activeList[(currentIndex - 1 + activeList.length) % activeList.length];
-      const neededIds = new Set<string>([this.activeSlideId, nextSlide.id, prevSlide.id]);
+      const previousSlide = activeList[(currentIndex - 1 + activeList.length) % activeList.length];
+      const nearbyIds = new Set([this.activeSlideId, nextSlide.id, previousSlide.id]);
 
-      // 1. Prewarm immediate next slide if not already cached
+      for (const id of this.views.keys()) {
+        const config = this.slideConfigs.get(id);
+        if (id !== this.activeSlideId && (!config?.is_active || (!config.keep_alive && !nearbyIds.has(id)))) {
+          this.releaseSlideView(id);
+        }
+      }
+
       if (!this.views.has(nextSlide.id)) {
-        const nextView = this.createSlideView(nextSlide);
-        this.views.set(nextSlide.id, nextView);
+        this.views.set(nextSlide.id, this.createSlideView(nextSlide));
         this.lastReloadTimes.set(nextSlide.id, Date.now());
-      }
-
-      // 2. Safe Cache Maintenance: Only remove views of deleted/inactive slides
-      const activeIds = new Set(activeList.map((s) => s.id));
-      for (const [id, view] of this.views.entries()) {
-        if (!activeIds.has(id)) {
-          try {
-            this.viewHost.removeView(view);
-            view.webContents.close();
-          } catch {}
-          this.views.delete(id);
-          this.slideStatuses.delete(id);
-          this.retryCounts.delete(id);
-          this.lastReloadTimes.delete(id);
-        }
-      }
-
-      // 3. High-capacity safeguard: if cached views exceed 15 slides, prune furthest inactive
-      if (this.views.size > 15) {
-        for (const [id, view] of this.views.entries()) {
-          if (!neededIds.has(id) && id !== this.activeSlideId) {
-            try {
-              this.viewHost.removeView(view);
-              view.webContents.close();
-            } catch {}
-            this.views.delete(id);
-            this.slideStatuses.delete(id);
-            this.retryCounts.delete(id);
-            this.lastReloadTimes.delete(id);
-            if (this.views.size <= 15) break;
-          }
-        }
       }
     }, 300);
   }
@@ -397,23 +372,23 @@ export class ViewManager {
       this.uiView.setBounds({ x: 0, y: 0, width: w, height: h });
       this.ensureTopLayers();
 
-      if (this.activeSlideId) {
-        const currentView = this.views.get(this.activeSlideId);
-        const slideIdToClear = this.activeSlideId;
-        this.activeSlideId = null;
-        if (currentView) {
-          setTimeout(() => {
-            if (!this.isMonitoringActive) {
-              try {
-                this.viewHost.removeView(currentView);
-              } catch {}
-              const config = this.slideConfigs.get(slideIdToClear);
-              if (config && !config.keep_alive) {
-                currentView.webContents.setBackgroundThrottling(true);
-              }
-            }
-          }, 80);
+      const previousId = this.activeSlideId;
+      this.activeSlideId = null;
+      for (const id of this.views.keys()) {
+        if (id !== previousId && !this.slideConfigs.get(id)?.keep_alive) {
+          this.releaseSlideView(id);
         }
+      }
+      if (previousId) {
+        const previousView = this.views.get(previousId);
+        setTimeout(() => {
+          if (this.activeSlideId === previousId || this.views.get(previousId) !== previousView || !previousView) return;
+          this.viewHost.removeView(previousView);
+          previousView.webContents.setBackgroundThrottling(true);
+          if (!this.isMonitoringActive && !this.slideConfigs.get(previousId)?.keep_alive) {
+            this.releaseSlideView(previousId);
+          }
+        }, 80);
       }
     } else {
       if (this.activeSlideId) {
@@ -481,8 +456,13 @@ export class ViewManager {
 
   closePopup(): void {
     if (this.popupView) {
+      const contents = this.popupView.webContents;
+      const popupSession = contents.session;
       this.viewHost.removeView(this.popupView);
-      this.popupView.webContents.close();
+      contents.close();
+      void popupSession.cookies.flushStore().catch((error) => {
+        console.warn('Could not flush login popup cookies', error);
+      });
       this.popupView = null;
       this.callbacks.onPopupClose();
       this.ensureTopLayers();
@@ -539,24 +519,36 @@ export class ViewManager {
   }
 
   clearSlideView(slideId: string): void {
-    this.clearRetryTimer(slideId);
     if (this.activeSlideId === slideId && this.activeAnimationCancel) {
       this.activeAnimationCancel();
       this.activeAnimationCancel = null;
     }
-    const view = this.views.get(slideId);
-    if (view) {
-      if (this.activeSlideId === slideId) {
-        this.viewHost.removeView(view);
-        this.activeSlideId = null;
-      }
-      view.webContents.close();
-      this.views.delete(slideId);
-    }
+    if (this.activeSlideId === slideId) this.activeSlideId = null;
+    this.releaseSlideView(slideId);
     this.slideConfigs.delete(slideId);
     this.slideStatuses.delete(slideId);
+  }
+
+  private releaseSlideView(slideId: string): void {
+    const view = this.views.get(slideId);
+    if (!view) return;
+    this.clearRetryTimer(slideId);
+    this.views.delete(slideId);
+    this.viewHost.removeView(view);
+    view.webContents.close();
     this.retryCounts.delete(slideId);
     this.lastReloadTimes.delete(slideId);
+  }
+
+  async flushSessions(): Promise<void> {
+    await Promise.allSettled([...this.slideSessions].map(async (slideSession) => {
+      try {
+        slideSession.flushStorageData();
+        await slideSession.cookies.flushStore();
+      } catch (error) {
+        console.warn('Could not flush a slide session', error);
+      }
+    }));
   }
 
   async clearSessionProfile(profileName: string): Promise<void> {
@@ -603,7 +595,9 @@ export class ViewManager {
   private getSession(profileName: string): Session {
     const cleanProfile = profileName.trim() || 'default';
     const partition = `persist:${cleanProfile}`;
-    return session.fromPartition(partition);
+    const slideSession = session.fromPartition(partition);
+    this.slideSessions.add(slideSession);
+    return slideSession;
   }
 
   private createSlideView(slide: WebsiteSlide): UnifiedView {

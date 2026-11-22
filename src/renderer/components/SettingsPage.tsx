@@ -53,6 +53,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     releaseNotes?: string;
     errorMessage?: string;
   } | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'preferences' | 'standby' | 'kiosk_session'>('preferences');
   const [isReloadDropdownOpen, setIsReloadDropdownOpen] = useState(false);
   const reloadDropdownRef = useRef<HTMLDivElement>(null);
@@ -317,7 +318,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       url: slide.url,
       duration: slide.duration,
       session_profile: slide.session_profile || 'default',
-      keep_alive: true,
+      keep_alive: slide.keep_alive,
       reload_interval: typeof slide.reload_interval === 'number' ? slide.reload_interval : 0,
       is_active: slide.is_active,
       standby_preset: 'solid',
@@ -351,7 +352,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       duration: settings.default_duration || 15,
       sort_order: editingSlide ? editingSlide.sort_order : websites.length,
       is_active: editingSlide ? editingSlide.is_active : true,
-      keep_alive: true,
+      keep_alive: formData.keep_alive,
       reload_interval: formData.reload_interval,
       session_profile: editingSlide?.session_profile || 'default'
     };
@@ -545,11 +546,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   return (
     <div className="h-screen bg-slate-100 text-slate-800 dark:bg-light-blue-950 dark:text-slate-100 flex flex-col overflow-hidden">
-      <header className="h-16 border-b border-slate-200 bg-white dark:border-light-blue-800 dark:bg-light-blue-900 px-8 flex items-center justify-between shrink-0 sticky top-0 z-20">
+      <header className="h-16 gap-4 border-b border-slate-200 bg-white dark:border-light-blue-800 dark:bg-light-blue-900 px-6 flex items-center justify-between shrink-0 sticky top-0 z-20">
         <div className="flex items-center gap-3">
           <Logo size={34} variant="mark-gradient" className="shrink-0" />
           <h1 className="text-base font-bold text-slate-900 dark:text-white tracking-wide">{t.appName}</h1>
         </div>
+
+        <nav className="flex h-full items-stretch gap-5 mr-auto" aria-label={t.appName}>
+          {[false, true].map((settingsView) => (
+            <button
+              key={String(settingsView)}
+              type="button"
+              aria-pressed={showSettings === settingsView}
+              onClick={() => setShowSettings(settingsView)}
+              className={`border-b-2 px-1 text-sm transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-light-blue-500 ${
+                showSettings === settingsView
+                  ? 'border-light-blue-700 font-semibold text-slate-900 dark:border-light-blue-400 dark:text-white'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+              }`}
+            >
+              {settingsView ? t.workspaceSettings : t.websiteListTitle}
+            </button>
+          ))}
+        </nav>
 
         <div className="flex items-center gap-2.5">
           {/* Quick Language Toggle Pill */}
@@ -596,22 +615,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <button
             type="button"
-            onClick={handleOpenAddForm}
-            className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border-slate-200 dark:bg-light-blue-800/70 dark:hover:bg-light-blue-700 dark:text-slate-100 dark:border-light-blue-800 border text-xs font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-light-blue-400 shadow-2xs"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>{t.addWebsite}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onStartMonitoring}
             disabled={activeWebsitesCount === 0}
-            className={`h-9 flex items-center gap-2 px-4 rounded-xl font-semibold text-xs shadow-xs transition focus:outline-none focus:ring-2 focus:ring-orange-400 ${
+            className={`h-9 flex items-center gap-2 px-4 rounded-md font-semibold text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-400 ${
               activeWebsitesCount > 0
-                ? 'bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-white cursor-pointer'
+                ? 'bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-orange-900 cursor-pointer'
                 : 'bg-slate-200 text-slate-400 dark:bg-light-blue-900 dark:text-light-blue-700 cursor-not-allowed'
             }`}
           >
@@ -623,24 +631,35 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-8 min-h-0 overflow-hidden">
-        {/* Left Column: Website List (2 Cols) */}
-        <section className="lg:col-span-2 flex flex-col min-h-0 h-full overflow-hidden">
-          <div className="flex items-center justify-between shrink-0 mb-4">
+      <main className="workspace-scroll flex-1 w-full min-h-0 overflow-y-auto">
+        <section className={`mx-auto max-w-6xl p-6 sm:p-8${
+          showSettings ? ' hidden' : ''
+        }`} aria-labelledby="slide-queue-heading">
+          <div className="mb-5 flex items-end justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t.websiteListTitle}</h2>
+              <h2 id="slide-queue-heading" className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t.websiteListTitle}</h2>
               <p className="text-xs text-slate-500 dark:text-light-blue-300">
                 {t.websiteListSub}
               </p>
             </div>
+            {displayWebsites.length > 0 && (
+              <button
+                type="button"
+                onClick={handleOpenAddForm}
+                className="h-9 shrink-0 flex items-center gap-2 px-3 rounded-md bg-white hover:bg-slate-50 text-slate-800 border-slate-200 dark:bg-light-blue-800/70 dark:hover:bg-light-blue-700 dark:text-slate-100 dark:border-light-blue-800 border text-xs font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-light-blue-400"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>{t.addWebsite}</span>
+              </button>
+            )}
           </div>
 
           {isLoading && displayWebsites.length === 0 ? (
             <div className="py-16 text-center text-slate-500 dark:text-light-blue-300 text-sm">{t.loadingConfig}</div>
           ) : displayWebsites.length === 0 ? (
-            <div className="p-10 border border-dashed border-slate-300 dark:border-light-blue-800 rounded-2xl text-center bg-white dark:bg-light-blue-900/50 shadow-xs flex flex-col items-center">
-              <Logo size={52} variant="mark-gradient" className="mb-3" />
+            <div className="border border-slate-200 dark:border-light-blue-800 rounded-lg bg-white dark:bg-light-blue-900 p-10 flex flex-col items-center text-center">
               <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-1">{t.emptyTitle}</h3>
               <p className="text-xs text-slate-500 dark:text-light-blue-300 max-w-sm mb-4">
                 {t.emptySub}
@@ -648,13 +667,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <button
                 type="button"
                 onClick={handleOpenAddForm}
-                className="px-4 py-2 rounded-xl bg-light-blue-600 hover:bg-light-blue-500 text-white text-xs font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-light-blue-400"
+                className="px-4 py-2 rounded-xl bg-light-blue-700 hover:bg-light-blue-800 text-white text-xs font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-light-blue-400"
               >
                 {t.addFirstWebsite}
               </button>
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-3 min-h-0">
+            <div className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-light-blue-800 dark:border-light-blue-800 dark:bg-light-blue-900">
               {displayWebsites.map((slide, index) => {
                 const isDragging = draggedIndex === index;
                 const isDragOver = dragOverIndex === index && draggedIndex !== index;
@@ -667,14 +686,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     onDragOver={(e) => handleDragOver(e, index)}
                     onDragEnd={handleDragEnd}
                     onDrop={(e) => handleDrop(e, index)}
-                    className={`p-4 rounded-xl border transition-all flex items-center justify-between gap-4 ${
+                    className={`flex min-h-[76px] items-center gap-4 px-4 py-3 ${
                       isDragging
-                        ? 'opacity-30 scale-[0.99] border-dashed border-light-blue-400 bg-light-blue-50/40 dark:bg-light-blue-900/40'
+                        ? 'opacity-40'
                         : isDragOver
-                        ? 'border-t-2 border-t-light-blue-500 dark:border-t-light-blue-400 bg-light-blue-50/30 dark:bg-light-blue-900/90 shadow-md'
-                        : slide.is_active
-                        ? 'bg-white border-slate-200 dark:bg-light-blue-900/90 dark:border-light-blue-800 hover:border-slate-300 dark:hover:border-light-blue-700 shadow-xs'
-                        : 'bg-slate-50 border-slate-200 dark:bg-light-blue-950/60 dark:border-light-blue-900 opacity-60'
+                          ? 'bg-light-blue-50 ring-2 ring-inset ring-light-blue-500 dark:bg-light-blue-800'
+                          : slide.is_active
+                            ? ''
+                            : 'bg-slate-50 dark:bg-light-blue-950'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -692,8 +711,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         </svg>
                       </div>
 
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-light-blue-50 text-light-blue-700 border border-light-blue-200/80 dark:bg-light-blue-950/80 dark:text-light-blue-300 dark:border-light-blue-700 font-mono">
-                        #{index + 1}
+                      <span className="min-w-8 text-center text-lg font-medium tabular-nums text-light-blue-700 dark:text-light-blue-300">
+                        {String(index + 1).padStart(2, '0')}
                       </span>
 
                       <div className="flex flex-col gap-0.5 ml-0.5">
@@ -724,7 +743,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center flex-wrap gap-2 mb-1">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <h3 className="min-w-0 max-w-full truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                           {slide.name}
                         </h3>
                         {slide.id === 'system-standby' && (
@@ -848,9 +867,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           )}
         </section>
 
-        {/* Right Column: Tabbed Settings Card (Preferensi | Kiosk & Sesi) */}
-        <aside className="flex flex-col gap-4 overflow-y-auto no-scrollbar min-h-0">
-          <div className="bg-white border-slate-200 dark:bg-light-blue-900 dark:border-light-blue-800 border rounded-2xl p-4 sm:p-5 flex flex-col gap-4 shadow-xs">
+        <section className={`mx-auto max-w-3xl p-6 sm:p-8${
+          showSettings ? '' : ' hidden'
+        }`} aria-labelledby="workspace-settings-heading">
+          <h2 id="workspace-settings-heading" className="mb-5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            {t.workspaceSettings}
+          </h2>
+          <div className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-5 dark:border-light-blue-800 dark:bg-light-blue-900">
             {/* Segmented Tab Bar */}
             <div className="flex p-1 bg-slate-100 dark:bg-light-blue-950 rounded-xl border border-slate-200/60 dark:border-light-blue-800">
               <button
@@ -1359,28 +1382,27 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             )}
           </div>
 
-          {/* About App & Copyright Strip */}
-          <div className="flex flex-col items-start gap-1 px-1 text-xs text-slate-400 dark:text-light-blue-300">
+          <footer className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-2 text-xs leading-5 text-slate-500 dark:text-light-blue-300">
             <button
               type="button"
               onClick={handleOpenAbout}
-              className="hover:text-light-blue-600 dark:hover:text-light-blue-200 transition cursor-pointer flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-light-blue-300"
+              className="hover:text-light-blue-600 dark:hover:text-light-blue-200 transition cursor-pointer inline-flex min-h-8 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-blue-500 text-xs font-medium text-slate-500 dark:text-light-blue-300"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>{t.aboutApp}</span>
             </button>
-            <span className="text-xs">{t.allRightsReserved}</span>
-          </div>
-        </aside>
+            <span>{t.allRightsReserved}</span>
+          </footer>
+        </section>
       </main>
 
       {/* Slide Add/Edit Modal */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 bg-light-blue-950/65 dark:bg-light-blue-950/85 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl shadow-2xl p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-light-blue-800 mb-5">
+          <div className="workspace-scroll max-h-full w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-xl sm:p-7 dark:border-light-blue-800 dark:bg-light-blue-900">
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-light-blue-800 mb-5">
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {editingSlide?.id === 'system-standby'
                   ? t.modalStandbyTitle
@@ -1405,9 +1427,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSaveSlide} className="flex flex-col gap-3.5">
+            <form onSubmit={handleSaveSlide} className="flex flex-col gap-5">
               <div>
-                <label htmlFor="modal_name" className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
+                <label htmlFor="modal_name" className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-2">
                   {t.slideNameLabel}
                 </label>
                 <input
@@ -1422,7 +1444,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </div>
 
               <div>
-                <label htmlFor="modal_url" className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
+                <label htmlFor="modal_url" className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-2">
                   {t.urlOrIpLabel}
                 </label>
                 <div className="flex gap-2">
@@ -1445,9 +1467,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
               </div>
 
-              {/* Custom Popover Dropdown for Reload Interval */}
+              {editingSlide?.id !== 'system-standby' && (
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={formData.keep_alive}
+                    onChange={(event) => setFormData({ ...formData, keep_alive: event.target.checked })}
+                    className="mt-0.5 accent-light-blue-700"
+                  />
+                  <span>
+                    <span className="block font-semibold">{t.keepSlideLoaded}</span>
+                    <span className="mt-0.5 block text-slate-500 dark:text-light-blue-300">{t.keepSlideLoadedHint}</span>
+                  </span>
+                </label>
+              )}
               <div className="relative" ref={reloadDropdownRef}>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-2">
                   {t.reloadModeLabel}
                 </label>
                 <button
@@ -1492,12 +1527,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     })}
                   </div>
                 )}
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-light-blue-300 font-normal leading-relaxed">
+                <p className="mt-2 text-xs text-slate-500 dark:text-light-blue-300 font-normal leading-relaxed">
                   {reloadOptions.find((o) => o.value === formData.reload_interval)?.desc}
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-3 mt-3 pt-3 border-t border-slate-100 dark:border-light-blue-800">
+              <div className="flex items-center justify-end gap-3 mt-1 pt-4 border-t border-slate-100 dark:border-light-blue-800">
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
@@ -1507,7 +1542,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-medium bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-white shadow-xs transition cursor-pointer"
+                  className="px-5 py-2 rounded-xl text-xs font-medium bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-orange-900 transition cursor-pointer"
                 >
                   {t.saveWebsite}
                 </button>
@@ -1520,8 +1555,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* Keyboard Shortcuts Modal */}
       {isShortcutsModalOpen && (
         <div className="fixed inset-0 z-50 bg-light-blue-950/65 dark:bg-light-blue-950/85 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl shadow-2xl p-6">
-            <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-light-blue-800 mb-4">
+          <div className="workspace-scroll max-h-full w-full max-w-md overflow-y-auto bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl shadow-xl p-6 sm:p-7">
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-light-blue-800 mb-4">
               <div className="flex items-center gap-2.5">
                 <Logo size={22} variant="mark-gradient" className="shrink-0" />
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t.shortcutsModalTitle}</h2>
@@ -1538,13 +1573,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
 
             <div className="flex flex-col gap-2.5 divide-y divide-slate-100 dark:divide-light-blue-800/80">
-              <div className="flex items-center justify-between text-xs py-1.5">
+              <div className="flex items-center justify-between gap-4 py-2 text-xs leading-5">
                 <kbd className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 dark:bg-light-blue-800 border border-slate-200 dark:border-light-blue-700 text-slate-700 dark:text-slate-200 rounded shadow-2xs">
                   {t.keySpace}
                 </kbd>
                 <span className="text-xs text-slate-600 dark:text-light-blue-200">{t.scPlayPause}</span>
               </div>
-              <div className="flex items-center justify-between text-xs py-1.5">
+              <div className="flex items-center justify-between gap-4 py-2 text-xs leading-5">
                 <div className="flex items-center gap-1">
                   <kbd className="px-1.5 py-0.5 text-[11px] font-medium bg-slate-100 dark:bg-light-blue-800 border border-slate-200 dark:border-light-blue-700 text-slate-700 dark:text-slate-200 rounded shadow-2xs">
                     ←
@@ -1555,7 +1590,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
                 <span className="text-xs text-slate-600 dark:text-light-blue-200">{t.scPrevNext}</span>
               </div>
-              <div className="flex items-center justify-between text-xs py-1.5">
+              <div className="flex items-center justify-between gap-4 py-2 text-xs leading-5">
                 <div className="flex items-center gap-1">
                   <kbd className="px-1.5 py-0.5 text-[11px] font-medium bg-slate-100 dark:bg-light-blue-800 border border-slate-200 dark:border-light-blue-700 text-slate-700 dark:text-slate-200 rounded shadow-2xs">
                     F5
@@ -1567,7 +1602,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
                 <span className="text-xs text-slate-600 dark:text-light-blue-200">{t.scReload}</span>
               </div>
-              <div className="flex items-center justify-between text-xs py-1.5">
+              <div className="flex items-center justify-between gap-4 py-2 text-xs leading-5">
                 <div className="flex items-center gap-1">
                   <kbd className="px-1.5 py-0.5 text-[11px] font-medium bg-slate-100 dark:bg-light-blue-800 border border-slate-200 dark:border-light-blue-700 text-slate-700 dark:text-slate-200 rounded shadow-2xs">
                     F11
@@ -1579,7 +1614,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
                 <span className="text-xs text-slate-600 dark:text-light-blue-200">{t.scFullscreen}</span>
               </div>
-              <div className="flex items-center justify-between text-xs py-1.5">
+              <div className="flex items-center justify-between gap-4 py-2 text-xs leading-5">
                 <kbd className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 dark:bg-light-blue-800 border border-slate-200 dark:border-light-blue-700 text-slate-700 dark:text-slate-200 rounded shadow-2xs">
                   Alt+S
                 </kbd>
@@ -1603,8 +1638,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* About App Modal */}
       {isAboutModalOpen && (
         <div className="fixed inset-0 z-50 bg-light-blue-950/65 dark:bg-light-blue-950/85 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl shadow-2xl p-6 flex flex-col items-center text-center">
-            <div className="w-full flex justify-end -mt-1 -mr-1">
+          <div className="workspace-scroll max-h-full w-full max-w-md overflow-y-auto bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl shadow-xl p-6 sm:p-7 flex flex-col items-center text-center">
+            <div className="w-full flex justify-end">
               <button
                 type="button"
                 onClick={() => {
@@ -1620,16 +1655,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </button>
             </div>
 
-            <Logo size={46} variant="mark-gradient" className="mb-2.5" />
+            <Logo size={46} variant="mark-gradient" className="mb-3" />
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               {t.appName}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-light-blue-300 mt-1 max-w-xs leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-light-blue-300 mt-2 max-w-xs leading-relaxed">
               {t.aboutDescription}
             </p>
 
-            <div className="w-full mt-3.5 rounded-xl bg-slate-50 dark:bg-light-blue-950/70 border border-slate-200/80 dark:border-light-blue-800 p-3 text-xs flex flex-col gap-2 text-left">
-              <div className="flex items-center justify-between text-slate-600 dark:text-light-blue-300">
+            <div className="w-full mt-5 rounded-xl bg-slate-50 dark:bg-light-blue-950/70 border border-slate-200/80 dark:border-light-blue-800 p-4 text-xs leading-5 flex flex-col gap-2.5 text-left">
+              <div className="flex items-start justify-between gap-4 text-slate-600 dark:text-light-blue-300">
                 <span>{t.appVersion}</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-slate-800 dark:text-slate-100">
@@ -1642,19 +1677,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   )}
                 </div>
               </div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-light-blue-300">
+              <div className="flex items-start justify-between gap-4 text-slate-600 dark:text-light-blue-300">
                 <span>Electron:</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-100">
                   {appInfo?.electron ? `v${appInfo.electron}` : t.loadingText}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-light-blue-300">
+              <div className="flex items-start justify-between gap-4 text-slate-600 dark:text-light-blue-300">
                 <span>Chromium:</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-100">
                   {appInfo?.chrome ? `v${appInfo.chrome}` : t.loadingText}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-light-blue-300">
+              <div className="flex items-start justify-between gap-4 text-slate-600 dark:text-light-blue-300">
                 <span>{t.osLabel}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[170px]" title={appInfo ? `${appInfo.os_type} ${appInfo.os_release} (${appInfo.arch})` : 'Windows'}>
                   {appInfo ? `${appInfo.os_type} ${appInfo.os_release} (${appInfo.arch})` : 'Windows'}
@@ -1702,7 +1737,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </div>
             )}
 
-            <div className="w-full grid grid-cols-2 gap-2 mt-3">
+            <div className="w-full grid grid-cols-2 gap-3 mt-5">
               <button
                 type="button"
                 onClick={handleCheckUpdate}
@@ -1752,7 +1787,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               type="button"
               onClick={() => handleOpenGitHub('https://github.com/pratama1246/OrbitSlide')}
               title={t.githubRepoTooltip}
-              className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-light-blue-950/50 dark:hover:bg-light-blue-900/60 text-slate-700 dark:text-light-blue-200 text-xs font-medium border border-slate-200 dark:border-light-blue-800 transition cursor-pointer flex items-center justify-center gap-2"
+              className="w-full mt-3 py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-light-blue-950/50 dark:hover:bg-light-blue-900/60 text-slate-700 dark:text-light-blue-200 text-xs font-medium border border-slate-200 dark:border-light-blue-800 transition cursor-pointer flex items-center justify-center gap-2"
             >
               <svg className="w-4 h-4 text-slate-700 dark:text-light-blue-200 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                 <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
@@ -1760,8 +1795,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <span>{t.starOnGitHub}</span>
             </button>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-light-blue-800 w-full flex items-center justify-between text-[11px] text-slate-400 dark:text-light-blue-300">
-              <div className="flex items-center gap-1.5">
+            <div className="mt-5 pt-4 border-t border-slate-100 dark:border-light-blue-800 w-full flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs leading-5 text-slate-400 dark:text-light-blue-300">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <button
                   type="button"
                   onClick={() => handleOpenLegal('terms')}
@@ -1795,8 +1830,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* Legal & Privacy Policy Modal */}
       {isLegalModalOpen && (
         <div className="fixed inset-0 z-50 bg-light-blue-950/65 dark:bg-light-blue-950/85 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl shadow-2xl p-6 flex flex-col max-h-[88vh]">
-            <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-light-blue-800 mb-4 shrink-0">
+          <div className="w-full max-w-2xl bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl shadow-xl p-6 sm:p-7 flex flex-col max-h-[88vh]">
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-light-blue-800 mb-4 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Logo size={22} variant="mark-gradient" className="shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -1856,7 +1891,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
 
             {/* Scrollable Content */}
-            <div className="overflow-y-auto no-scrollbar space-y-4 text-xs text-slate-600 dark:text-light-blue-200 leading-relaxed grow">
+            <div className="workspace-scroll min-h-0 overflow-y-auto space-y-5 pr-2 text-sm text-slate-600 dark:text-light-blue-200 leading-relaxed grow">
               {legalTab === 'terms' ? (
                 language === 'en' ? (
                   <>

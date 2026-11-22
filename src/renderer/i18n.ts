@@ -66,7 +66,10 @@ export const translations = {
     standbyDefaultName: 'Layar Standby',
 
     // Website List Section
-    websiteListTitle: 'Daftar Website',
+    websiteListTitle: 'Antrean slide',
+    workspaceSettings: 'Pengaturan',
+    keepSlideLoaded: 'Biarkan halaman tetap terbuka',
+    keepSlideLoadedHint: 'Nonaktifkan untuk menghemat RAM. Halaman mungkin dimuat ulang saat kembali tayang.',
     websiteListSub: 'Pilih "Uji / Login" untuk masuk ke akun atau memeriksa tampilan sebelum rotasi dimulai.',
     emptyTitle: 'Belum ada website',
     emptySub: 'Tambahkan tautan atau alamat IP lokal dashboard untuk ditampilkan secara berurutan.',
@@ -272,7 +275,10 @@ export const translations = {
     standbyDefaultName: 'Standby Screen',
 
     // Website List Section
-    websiteListTitle: 'Website List',
+    websiteListTitle: 'Slide queue',
+    workspaceSettings: 'Settings',
+    keepSlideLoaded: 'Keep this page open',
+    keepSlideLoadedHint: 'Turn off to save memory. The page may reload when it comes back on screen.',
     websiteListSub: 'Click "Test / Login" to sign in or verify the page before starting rotation.',
     emptyTitle: 'No websites yet',
     emptySub: 'Add a dashboard URL or local IP address to display in rotation.',

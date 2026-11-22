@@ -138,18 +138,24 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
         <div
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
+          onFocus={handleMouseEnter}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) handleMouseLeave();
+          }}
+          inert={!isVisible}
           className={`flex flex-col items-center transition-all duration-300 ease-out transform ${
             isVisible
               ? 'translate-y-0 opacity-100 pointer-events-auto'
               : '-translate-y-16 opacity-0 pointer-events-none'
           }`}
         >
-          <div className="w-[380px] max-w-[calc(100vw-24px)] overflow-hidden flex items-center justify-between gap-1.5 bg-white/95 dark:bg-light-blue-900/95 backdrop-blur-md border border-slate-200/90 dark:border-light-blue-800 rounded-full px-2.5 py-1.5 text-slate-700 dark:text-slate-100">
+          <div className="w-[456px] max-w-[calc(100vw-24px)] overflow-hidden flex items-center justify-between gap-1.5 bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-100">
             <button
               type="button"
               onClick={toggleMenu}
+              aria-expanded={isMenuOpen}
               title={state.current_slide ? `${state.current_slide.name} (${t.hudClickToSelect})` : t.hudSelectSlide}
-              className="flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-full hover:bg-slate-100 dark:hover:bg-light-blue-800/80 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
+              className="flex-1 min-w-0 flex items-center gap-2 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-light-blue-800/80 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
             >
               <Logo size={18} variant="mark-gradient" className="shrink-0" />
               <span className={`w-2 h-2 rounded-full shrink-0 ${getStatusDotClass(state.status)}`} />
@@ -190,7 +196,7 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
                 type="button"
                 onClick={onPrev}
                 title={t.hudPrevTooltip}
-                className="p-1 text-slate-400 hover:text-slate-800 dark:text-light-blue-300 dark:hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400 active:scale-90"
+                className="p-2 rounded-md text-slate-600 hover:text-slate-800 dark:text-light-blue-300 dark:hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400 active:scale-90"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
@@ -201,7 +207,7 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
                 type="button"
                 onClick={onTogglePlayPause}
                 title={isManuallyPaused ? t.hudPlayTooltip : t.hudPauseTooltip}
-                className="w-6 h-6 rounded-full bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-white flex items-center justify-center transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                className="w-8 h-8 rounded-md bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-orange-900 flex items-center justify-center transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
               >
                 {isManuallyPaused ? (
                   <svg className="w-3 h-3 fill-current ml-0.5" viewBox="0 0 24 24">
@@ -218,7 +224,7 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
                 type="button"
                 onClick={onNext}
                 title={t.hudNextTooltip}
-                className="p-1 text-slate-400 hover:text-slate-800 dark:text-light-blue-300 dark:hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400 active:scale-90"
+                className="p-2 rounded-md text-slate-600 hover:text-slate-800 dark:text-light-blue-300 dark:hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400 active:scale-90"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
@@ -233,7 +239,7 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
                 type="button"
                 onClick={onReload}
                 title={t.hudReloadTooltip}
-                className="p-1.5 rounded-full text-slate-500 dark:text-light-blue-300 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-light-blue-800 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
+                className="p-2 rounded-md text-slate-500 dark:text-light-blue-300 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-light-blue-800 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -244,7 +250,7 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
                 type="button"
                 onClick={onToggleFullscreen}
                 title={isFullscreen ? t.hudExitFullscreenTooltip : t.hudEnterFullscreenTooltip}
-                className="p-1.5 rounded-full text-slate-500 dark:text-light-blue-300 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-light-blue-800 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
+                className="p-2 rounded-md text-slate-500 dark:text-light-blue-300 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-light-blue-800 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
               >
                 {isFullscreen ? (
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -261,7 +267,7 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
                 type="button"
                 onClick={onOpenSettings}
                 title={t.hudSettingsTooltip}
-                className="p-1.5 rounded-full text-slate-500 dark:text-light-blue-300 hover:text-light-blue-600 dark:hover:text-orange-400 hover:bg-light-blue-50 dark:hover:bg-light-blue-800 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
+                className="p-2 rounded-md text-slate-500 dark:text-light-blue-300 hover:text-light-blue-600 dark:hover:text-orange-400 hover:bg-light-blue-50 dark:hover:bg-light-blue-800 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-light-blue-400"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -273,7 +279,7 @@ export const FloatingHUD: React.FC<FloatingHUDProps> = ({
 
           {/* Slide Selector Popover (Opens Downward) */}
           {isMenuOpen && selectableSlides.length > 0 && (
-            <div className="w-[380px] max-w-[calc(100vw-24px)] mt-2 bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl overflow-hidden shadow-2xl">
+            <div className="w-[456px] max-w-[calc(100vw-24px)] mt-2 bg-white dark:bg-light-blue-900 border border-slate-200 dark:border-light-blue-800 rounded-2xl overflow-hidden shadow-2xl">
               <div className="px-3.5 py-2 border-b border-slate-100 dark:border-light-blue-800 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Logo size={18} variant="mark-gradient" className="shrink-0" />

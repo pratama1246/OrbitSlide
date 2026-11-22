@@ -114,7 +114,7 @@ export class ConfigDatabase {
           15,
           0,
           1,
-          0,
+          1,
           0,
           'default',
           now,
@@ -141,8 +141,6 @@ export class ConfigDatabase {
       }
     }
     durStmt.free();
-
-    this.db.run('UPDATE websites SET keep_alive = 1');
   }
 
   private async persist(): Promise<void> {
@@ -181,7 +179,7 @@ export class ConfigDatabase {
         duration: Number(row.duration) || 15,
         sort_order: Number(row.sort_order) || 0,
         is_active: Boolean(row.is_active),
-        keep_alive: true,
+        keep_alive: Boolean(row.keep_alive),
         reload_interval: typeof row.reload_interval === 'number' ? row.reload_interval : (parseInt(String(row.reload_interval || 0), 10) || 0),
         session_profile: String(row.session_profile || 'default'),
         created_at: String(row.created_at || ''),
@@ -230,7 +228,7 @@ export class ConfigDatabase {
         Math.max(3, slide.duration || 15),
         slide.sort_order || 0,
         slide.is_active ? 1 : 0,
-        1,
+        slide.keep_alive === false ? 0 : 1,
         reloadInterval,
         (slide.session_profile || 'default').trim() || 'default',
         createdAt,
